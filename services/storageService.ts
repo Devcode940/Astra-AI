@@ -2,9 +2,23 @@
 import { createClient } from '@supabase/supabase-js';
 import { UserMemory, ChatMessage, SandboxConfig, TerminalLog, Task } from '../types';
 
+/**
+ * SECURITY WARNING: Supabase credentials should be accessed server-side only.
+ * For production, move all database operations to a backend API.
+ * The SUPABASE_ANON_KEY is designed for client-side use but should have strict RLS policies.
+ */
 // Initialize Supabase only if env vars are present
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseKey = process.env.SUPABASE_ANON_KEY;
+
+// Validate that Supabase URL and key are properly configured
+if (supabaseUrl && supabaseKey) {
+  // Basic validation - in production, validate format more strictly
+  if (!supabaseUrl.startsWith('https://')) {
+    console.warn('Supabase URL should use HTTPS in production');
+  }
+}
+
 const supabase = (supabaseUrl && supabaseKey) ? createClient(supabaseUrl, supabaseKey) : null;
 
 const USER_ID_KEY = 'astra_user_id';
