@@ -9,9 +9,10 @@ import {
 import Prism from 'prismjs';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
+import DOMPurify from 'dompurify';
 
-import { ChatMessage, MessageRole, AstraModel, AstraAgent, ImageGenConfig, UserMemory, ImageStyle, SandboxConfig, FewShotExample, TerminalLog, Task } from './types';
-import { geminiService } from './services/geminiService';
+import { ChatMessage, MessageRole, PutterModel, PutterAgent, ImageGenConfig, UserMemory, ImageStyle, SandboxConfig, FewShotExample, TerminalLog, Task } from './types';
+import { putterService } from './services/putterService';
 import { pdfService } from './services/pdfService';
 import { storageService } from './services/storageService';
 
@@ -19,8 +20,8 @@ const App: React.FC = () => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isSidebarOpen, setSidebarOpen] = useState(true);
-  const [model, setModel] = useState<string>(AstraModel.FLASH);
-  const [activeAgent, setActiveAgent] = useState<AstraAgent>(AstraAgent.GENERAL);
+  const [model, setModel] = useState<string>(PutterModel.FLASH);
+  const [activeAgent, setActiveAgent] = useState<PutterAgent>(PutterAgent.GENERAL);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isAudioEnabled, setIsAudioEnabled] = useState(false);
   const [isThinkingEnabled, setIsThinkingEnabled] = useState(false);
@@ -294,7 +295,7 @@ const App: React.FC = () => {
       };
       setMessages(prev => [...prev, generatingMsg]);
       try {
-        const imageUrl = await geminiService.generateImage(currentInput, imageConfig);
+        const imageUrl = await putterService.generateImage(currentInput, imageConfig);
         setMessages(prev => prev.map(m => m.id === generatingMsg.id ? { ...m, text: 'Here is your generated image:', image: imageUrl || '', isGenerating: false } : m));
       } catch (err: any) {
         setMessages(prev => prev.map(m => m.id === generatingMsg.id ? { ...m, text: err.message, isGenerating: false, isError: true } : m));
@@ -321,7 +322,7 @@ const App: React.FC = () => {
     try {
       let fullText = '';
       let groundingLinks: { uri: string; title: string }[] = [];
-      const stream = geminiService.streamChat(
+      const stream = putterService.streamChat(
           currentInput, 
           isSandbox ? sandboxMessages : messages, 
           { 
@@ -361,7 +362,7 @@ const App: React.FC = () => {
          setMessages(prev => prev.map(m => m.id === modelMessageId ? { ...m, isGenerating: false, groundingLinks } : m));
          // Update memory only in main chat
          setTimeout(async () => {
-            const newFacts = await geminiService.updateMemory(updatedMessages);
+            const newFacts = await putterService.updateMemory(updatedMessages);
             if (newFacts.length > 0) {
               setMemory(prev => {
                 const filtered = newFacts.filter((f: string) => !prev.facts.includes(f));
@@ -374,7 +375,7 @@ const App: React.FC = () => {
           }, 1000);
       }
 
-      if (isAudioEnabled && !isSandbox) await geminiService.speakText(fullText);
+      if (isAudioEnabled && !isSandbox) await putterService.speakText(fullText);
 
     } catch (error: any) {
       console.error(error);
@@ -395,10 +396,10 @@ const App: React.FC = () => {
 
   const getModelLabel = () => {
     if (isSandboxOpen) return 'Training Sandbox (Test Mode)';
-    if (isThinkingEnabled) return 'Gemini 3 Pro (Thinking)';
-    if (isCodeMode) return 'Gemini 3 Pro (Coding)';
-    if (isViewMode) return 'Astra View (Concise)';
-    return `${model === AstraModel.PRO ? 'Gemini 3 Pro' : model === AstraModel.FLASH ? 'Gemini 3 Flash' : 'Gemini 2.5 Flash Lite'} • ${activeAgent}`;
+    if (isThinkingEnabled) return 'Putter Pro (Thinking)';
+    if (isCodeMode) return 'Putter Pro (Coding)';
+    if (isViewMode) return 'Putter View (Concise)';
+    return `${model === PutterModel.PRO ? 'Putter Pro' : model === PutterModel.FLASH ? 'Putter Flash' : 'Putter Lite'} • ${activeAgent}`;
   };
 
   // Helper to separate thought from text
@@ -446,23 +447,23 @@ const App: React.FC = () => {
   };
 
   const agentIcons = {
-    [AstraAgent.GENERAL]: <Sparkles size={16} />,
-    [AstraAgent.RESEARCHER]: <Microscope size={16} />,
-    [AstraAgent.CREATIVE]: <Palette size={16} />,
-    [AstraAgent.CODER]: <Binary size={16} />,
-    [AstraAgent.ANALYST]: <LineChart size={16} />,
-    [AstraAgent.ARCHITECT]: <PencilRuler size={16} />,
-    [AstraAgent.NODEJS_EXPERT]: <TerminalIcon size={16} />,
+    [PutterAgent.GENERAL]: <Sparkles size={16} />,
+    [PutterAgent.RESEARCHER]: <Microscope size={16} />,
+    [PutterAgent.CREATIVE]: <Palette size={16} />,
+    [PutterAgent.CODER]: <Binary size={16} />,
+    [PutterAgent.ANALYST]: <LineChart size={16} />,
+    [PutterAgent.ARCHITECT]: <PencilRuler size={16} />,
+    [PutterAgent.NODEJS_EXPERT]: <TerminalIcon size={16} />,
   };
 
   const agentDescriptions = {
-    [AstraAgent.GENERAL]: "Helpful, concise, and balanced assistance for everyday tasks.",
-    [AstraAgent.RESEARCHER]: "Deep dives with citations and Google Search grounding.",
-    [AstraAgent.CREATIVE]: "Poetic, artistic, and imaginative storytelling.",
-    [AstraAgent.CODER]: "Code generation, terminal access, and software logic.",
-    [AstraAgent.ANALYST]: "Data extraction, summarization, and logical deduction.",
-    [AstraAgent.ARCHITECT]: "System design, software architecture, and high-level planning.",
-    [AstraAgent.NODEJS_EXPERT]: "An expert on the nodejs/node-v0.x-archive repository.",
+    [PutterAgent.GENERAL]: "Helpful, concise, and balanced assistance for everyday tasks.",
+    [PutterAgent.RESEARCHER]: "Deep dives with citations and web search grounding.",
+    [PutterAgent.CREATIVE]: "Poetic, artistic, and imaginative storytelling.",
+    [PutterAgent.CODER]: "Code generation, terminal access, and software logic.",
+    [PutterAgent.ANALYST]: "Data extraction, summarization, and logical deduction.",
+    [PutterAgent.ARCHITECT]: "System design, software architecture, and high-level planning.",
+    [PutterAgent.NODEJS_EXPERT]: "An expert on the nodejs/node-v0.x-archive repository.",
   };
 
   const imageStyles: ImageStyle[] = ["None", "Photorealistic", "Anime", "Digital Art", "Oil Painting", "Pixel Art", "3D Render", "Watercolor", "Sketch"];
@@ -500,7 +501,12 @@ const App: React.FC = () => {
                </div>
                <div className="flex-1 overflow-auto p-6 custom-scrollbar">
                   <pre className="text-sm font-mono leading-relaxed text-indigo-100/90">
-                     <code dangerouslySetInnerHTML={{ __html: Prism.highlight(expandedCode.code, Prism.languages[expandedCode.lang] || Prism.languages.javascript, expandedCode.lang)}} />
+                     {/* SECURITY FIX: Sanitize HTML output to prevent XSS attacks */}
+                     <code dangerouslySetInnerHTML={{ 
+                       __html: DOMPurify.sanitize(
+                         Prism.highlight(expandedCode.code, Prism.languages[expandedCode.lang] || Prism.languages.javascript, expandedCode.lang)
+                       )
+                     }} />
                   </pre>
                </div>
             </div>
@@ -580,7 +586,7 @@ const App: React.FC = () => {
          >
             <div className="flex items-center gap-2 text-slate-300 font-mono text-sm">
                <TerminalIcon size={16} className="text-emerald-400" />
-               <span className="font-bold">Astra Terminal</span>
+               <span className="font-bold">Putter Terminal</span>
                {terminalLogs.length > 0 && <span className="bg-slate-700 px-1.5 rounded-md text-[10px] text-slate-400">{terminalLogs.length}</span>}
             </div>
             <div className="flex items-center gap-2">
@@ -614,7 +620,7 @@ const App: React.FC = () => {
               <div className="w-8 h-8 bg-indigo-500 rounded-lg flex items-center justify-center shadow-lg shadow-indigo-500/20">
                 <Sparkles size={18} className="text-white" />
               </div>
-              <span className="font-bold text-xl tracking-tight text-white">Astra AI</span>
+              <span className="font-bold text-xl tracking-tight text-white">PutterJS</span>
             </div>
             <button onClick={() => setSidebarOpen(false)} className="lg:hidden p-1 text-slate-500 hover:text-white"><X size={20} /></button>
           </div>
@@ -641,7 +647,7 @@ const App: React.FC = () => {
             <div className="space-y-2">
               <label className="text-xs font-semibold text-slate-500 uppercase px-2 tracking-widest">Select Agent</label>
               <div className="grid grid-cols-1 gap-1">
-                {Object.values(AstraAgent).map((agent) => (
+                {Object.values(PutterAgent).map((agent) => (
                   <div key={agent} className="relative group">
                      <button 
                         onClick={() => { setActiveAgent(agent); setIsCodeMode(false); setIsSandboxOpen(false); }}
@@ -742,13 +748,13 @@ const App: React.FC = () => {
               <label className="text-xs font-semibold text-slate-500 uppercase px-2 tracking-widest">Intelligence Model</label>
               <div className="space-y-1">
                 {[
-                  { id: AstraModel.LITE, icon: <Zap size={16} />, label: 'Flash Lite (Fast)' },
-                  { id: AstraModel.FLASH, icon: <Sparkles size={16} />, label: 'Flash 3.0 (Global)' },
-                  { id: AstraModel.PRO, icon: <Brain size={16} />, label: 'Pro 3.0 (Complex)' }
+                  { id: PutterModel.LITE, icon: <Zap size={16} />, label: 'Flash Lite (Fast)' },
+                  { id: PutterModel.FLASH, icon: <Sparkles size={16} />, label: 'Flash 3.0 (Global)' },
+                  { id: PutterModel.PRO, icon: <Brain size={16} />, label: 'Pro 3.0 (Complex)' }
                 ].map((m) => (
                   <button 
                     key={m.id}
-                    onClick={() => { setModel(m.id); if(m.id !== AstraModel.PRO) setIsThinkingEnabled(false); }}
+                    onClick={() => { setModel(m.id); if(m.id !== PutterModel.PRO) setIsThinkingEnabled(false); }}
                     className={`w-full text-left px-3 py-2 rounded-xl transition-all flex items-center justify-between group ${model === m.id ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20' : 'text-slate-400 hover:bg-slate-800'}`}
                   >
                     <span className="flex items-center gap-2 font-medium text-sm">{m.icon} {m.label}</span>
@@ -861,7 +867,7 @@ const App: React.FC = () => {
                   <div className="fixed inset-0 z-40" onClick={() => setIsAgentMenuOpen(false)}></div>
                   <div className="absolute top-full right-0 mt-2 w-64 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-2 z-50 flex flex-col gap-1 animate-in fade-in zoom-in-95 duration-200">
                      <div className="px-2 py-1 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Switch Agent</div>
-                     {Object.values(AstraAgent).map((agent) => (
+                     {Object.values(PutterAgent).map((agent) => (
                         <button
                            key={agent}
                            onClick={() => { setActiveAgent(agent); setIsAgentMenuOpen(false); setIsCodeMode(false); setIsSandboxOpen(false); }}
@@ -1047,7 +1053,7 @@ const App: React.FC = () => {
                     </p>
                   </div>
                   <div className="flex flex-wrap justify-center gap-2">
-                      {Object.values(AstraAgent).slice(1).map(agent => (
+                      {Object.values(PutterAgent).slice(1).map(agent => (
                         <button 
                           key={agent} 
                           onClick={() => setActiveAgent(agent)}

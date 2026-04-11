@@ -5,7 +5,7 @@ export enum MessageRole {
   SYSTEM = 'system'
 }
 
-export enum AstraAgent {
+export enum PutterAgent {
   GENERAL = 'General',
   RESEARCHER = 'Researcher',
   CREATIVE = 'Creative',
@@ -77,7 +77,7 @@ export interface AppState {
   messages: ChatMessage[];
   isSidebarOpen: boolean;
   currentModel: string;
-  activeAgent: AstraAgent;
+  activeAgent: PutterAgent;
   isAudioEnabled: boolean;
   isThinkingEnabled: boolean;
   isViewMode: boolean;
@@ -91,11 +91,11 @@ export interface AppState {
   isTerminalOpen: boolean;
 }
 
-export enum AstraModel {
-  FLASH = 'gemini-3-flash-preview',
-  LITE = 'gemini-2.5-flash-lite-latest',
-  PRO = 'gemini-3-pro-preview',
-  IMAGE_FLASH = 'gemini-2.5-flash-image',
-  IMAGE_PRO = 'gemini-3-pro-image-preview',
-  TTS = 'gemini-2.5-flash-preview-tts'
+export enum PutterModel {
+  FLASH = 'putter-flash-v1',
+  LITE = 'putter-lite-v1',
+  PRO = 'putter-pro-v1',
+  IMAGE_FLASH = 'putter-image-flash-v1',
+  IMAGE_PRO = 'putter-image-pro-v1',
+  TTS = 'putter-tts-v1'
 }

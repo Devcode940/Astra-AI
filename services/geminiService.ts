@@ -2,10 +2,88 @@
 import { GoogleGenAI, Type, Modality } from "@google/genai";
 import { AstraModel, AstraAgent, ImageGenConfig, SandboxConfig, Task } from "../types";
 
+// ============================================================================
+// SECURITY WARNING: This file should be replaced with server-side API calls
+// See /api/geminiProxy.ts for the secure server-side implementation
+// ============================================================================
+
 // Helper to create AI client with the latest API key from environment
+// DEPRECATED: Move to server-side proxy (api/geminiProxy.ts)
 export const createAiClient = () => {
+  // SECURITY ISSUE: API key exposed in client-side code
+  // TODO: Replace with fetch to your backend API endpoint
   return new GoogleGenAI({ apiKey: process.env.API_KEY });
 };
+
+/**
+ * Validate terminal commands before execution
+ * Prevents command injection attacks
+ */
+const ALLOWED_COMMANDS = new Set([
+  'ls', 'pwd', 'cd', 'echo', 'cat', 'mkdir', 'touch', 'rm',
+  'npm', 'git', 'node', 'python', 'npx', 'yarn'
+]);
+
+const DANGEROUS_PATTERNS = [
+  /\|/,           // Pipe
+  /;/,            // Command separator
+  /&&/,           // AND operator
+  /\|\|/,         // OR operator
+  /`/,            // Command substitution
+  /\$\(/,         // Command substitution
+  />/,            // Redirect
+  /</,            // Redirect
+  /&/,            // Background process
+  /\$/,           // Variable expansion
+  /\\/,           // Escape character
+  /\n/,           // Newline injection
+  /\r/,           // Carriage return
+];
+
+export function validateTerminalCommand(command: string): { valid: boolean; error?: string } {
+  const trimmed = command.trim();
+  
+  if (!trimmed) {
+    return { valid: false, error: 'Empty command' };
+  }
+  
+  // Check for dangerous patterns
+  for (const pattern of DANGEROUS_PATTERNS) {
+    if (pattern.test(trimmed)) {
+      return { valid: false, error: `Command contains unsafe character` };
+    }
+  }
+  
+  // Extract base command
+  const baseCommand = trimmed.split(/\s+/)[0].toLowerCase();
+  
+  // Check if command is in allowlist
+  if (!ALLOWED_COMMANDS.has(baseCommand)) {
+    return { valid: false, error: `Command '${baseCommand}' is not allowed` };
+  }
+  
+  // Additional validation for specific commands
+  if (baseCommand === 'rm') {
+    // Prevent rm -rf /* or similar dangerous patterns
+    if (/rm\s+(-[a-zA-Z]+\s+)*\/\w*/.test(trimmed) || /rm\s+-rf\s+\//.test(trimmed)) {
+      return { valid: false, error: 'Dangerous rm command blocked' };
+    }
+  }
+  
+  if (baseCommand === 'npm' || baseCommand === 'npx' || baseCommand === 'yarn') {
+    // Prevent npm scripts that could execute arbitrary code
+    if (/npm\s+(run|exec)/.test(trimmed)) {
+      return { valid: false, error: 'npm run/exec commands are not allowed' };
+    }
+  }
+  
+  // Limit command length
+  if (trimmed.length > 500) {
+    return { valid: false, error: 'Command too long (max 500 characters)' };
+  }
+  
+  return { valid: true };
+}
 
 // Helper to decode base64 strings to Uint8Array
 export function decodeBase64(base64: string): Uint8Array {
@@ -107,7 +185,25 @@ async function executeGithubSearch(args: any) {
 }
 
 async function executeTerminalCommand(args: any) {
-  const cmd = args.command.trim();
+  const rawCmd = args.command;
+  
+  // SECURITY FIX: Validate command before execution
+  const validation = validateTerminalCommand(rawCmd);
+  if (!validation.valid) {
+    const errorMsg = `⚠️ Command blocked for security: ${validation.error}`;
+    console.warn(`Blocked unsafe terminal command: ${rawCmd}`);
+    
+    // Dispatch event for UI to show warning
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('astra-terminal', {
+        detail: { command: rawCmd, output: errorMsg }
+      }));
+    }
+    
+    return { error: errorMsg };
+  }
+  
+  const cmd = validation.valid ? rawCmd.trim() : '';
   let output = "";
 
   // Dispatch event for UI
